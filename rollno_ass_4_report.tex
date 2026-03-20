@@ -1,0 +1,184 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{titlesec}
+\usepackage{parskip}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setmainlanguage{english}
+\setotherlanguage{hindi}
+\newfontfamily\hindifont{Noto Sans Devanagari}[Script=Devanagari]
+\newcommand{\hi}[1]{{\hindifont #1}}
+
+\titleformat{\section}{\large\bfseries}{}{0em}{}[\titlerule]
+\titleformat{\subsection}{\normalsize\bfseries}{}{0em}{}
+
+\hypersetup{colorlinks=true, linkcolor=blue, urlcolor=blue}
+
+\title{
+    \textbf{Assignment 4} \\
+    \large Optimizing Transformer Translation with Ray Tune \& Optuna \\
+    \normalsize English $\rightarrow$ Hindi Neural Machine Translation
+}
+\author{rollno}
+\date{March 2026}
+
+\begin{document}
+
+\maketitle
+
+% ─────────────────────────────────────────────
+\section{Part 1 — Baseline Metrics}
+
+The baseline model was trained by executing \texttt{en\_to\_hi.ipynb} without any architectural or hyperparameter changes. The following metrics were recorded:
+
+\begin{table}[h]
+\centering
+\begin{tabular}{ll}
+\toprule
+\textbf{Metric} & \textbf{Value} \\
+\midrule
+Epochs          & 100 \\
+Final Training Loss & 0.0972 \\
+BLEU Score (NLTK) & 52.47\% \\
+Training Time   & $\sim$128 minutes \\
+\bottomrule
+\end{tabular}
+\caption{Baseline performance metrics}
+\end{table}
+
+\subsection{Baseline Hyperparameters (hardcoded)}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{ll}
+\toprule
+\textbf{Parameter} & \textbf{Value} \\
+\midrule
+Learning Rate  & 1e-4 \\
+Batch Size     & 60 \\
+d\_model       & 512 \\
+num\_layers    & 6 \\
+num\_heads     & 8 \\
+d\_ff          & 2048 \\
+Dropout        & 0.1 \\
+Optimizer      & Adam \\
+\bottomrule
+\end{tabular}
+\caption{Hardcoded baseline hyperparameters}
+\end{table}
+
+% ─────────────────────────────────────────────
+\section{Part 2 — Hyperparameter Search Setup}
+
+The training loop was refactored into a \texttt{train\_tune(config)} function compatible with Ray Tune. The following improvements were made over the baseline:
+
+\begin{itemize}[noitemsep]
+    \item \textbf{Gradient clipping} (max\_norm=1.0) for training stability
+    \item \textbf{Label smoothing} (0.1) to reduce overconfidence
+    \item \textbf{Cosine Annealing LR scheduler} for smooth learning rate decay
+    \item \textbf{ASHA Scheduler} for early termination of underperforming trials
+\end{itemize}
+
+\textbf{Search Algorithm:} Optuna TPE (Tree-structured Parzen Estimator), which learns from past trials to propose smarter hyperparameter combinations — approximately 2--3$\times$ more efficient than random search (Bergstra \& Bengio, 2012).
+
+\subsection{6 Hyperparameters Tuned}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{cllll}
+\toprule
+\textbf{\#} & \textbf{Hyperparameter} & \textbf{Range} & \textbf{Method} \\
+\midrule
+1 & Learning Rate    & 1e-5 $\rightarrow$ 1e-3 (log scale) & \texttt{tune.loguniform()} \\
+2 & Batch Size       & 32, 64, 128                          & \texttt{tune.choice()} \\
+3 & Attention Heads  & 4, 8                                 & \texttt{tune.choice()} \\
+4 & FeedForward Dim  & 1024, 2048, 4096                     & \texttt{tune.choice()} \\
+5 & Dropout Rate     & 0.05 $\rightarrow$ 0.35              & \texttt{tune.uniform()} \\
+6 & Number of Layers & 3, 4, 6                              & \texttt{tune.choice()} \\
+\bottomrule
+\end{tabular}
+\caption{Hyperparameter search space}
+\end{table}
+
+\subsection{Tuner Configuration}
+
+\begin{itemize}[noitemsep]
+    \item \textbf{Trials:} 15 hyperparameter combinations
+    \item \textbf{Max epochs per trial:} 40
+    \item \textbf{Scheduler:} ASHA (grace\_period=5, reduction\_factor=2, max\_t=40)
+    \item \textbf{Search algorithm:} Optuna TPE
+\end{itemize}
+
+% ─────────────────────────────────────────────
+\section{Part 3 — Best Configuration Found}
+
+After 15 trials, Optuna identified the following optimal configuration:
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lll}
+\toprule
+\textbf{Hyperparameter} & \textbf{Baseline} & \textbf{Best Found} \\
+\midrule
+Learning Rate  & 1e-4  & \textbf{3.88e-4} \\
+Batch Size     & 60    & \textbf{128} \\
+Attention Heads & 8    & \textbf{4} \\
+d\_ff          & 2048  & \textbf{2048} \\
+Dropout        & 0.1   & \textbf{0.055} \\
+num\_layers    & 6     & \textbf{4} \\
+\bottomrule
+\end{tabular}
+\caption{Baseline vs. best configuration}
+\end{table}
+
+\textbf{Key finding:} 4 encoder/decoder layers consistently outperformed 6 layers on this 13,186-pair dataset. Smaller models converge faster when training data is limited. Low dropout (0.055) combined with label smoothing (0.1) provided sufficient regularization without underfitting.
+
+% ─────────────────────────────────────────────
+\section{Part 4 — Final Results}
+
+The best configuration was retrained from scratch for 40 epochs for a clean final evaluation:
+
+\begin{table}[h]
+\centering
+\begin{tabular}{llll}
+\toprule
+\textbf{Metric} & \textbf{Baseline} & \textbf{Best Model} & \textbf{Change} \\
+\midrule
+Epochs              & 100        & \textbf{40}      & 60\% fewer \\
+BLEU Score          & 52.47\%    & \textbf{55.25\%} & +2.78\% \\
+Final Loss$^*$      & 0.0972     & 1.2612           & — \\
+Training Time       & $\sim$128 min & \textbf{31.1 min} & $\sim$4$\times$ faster \\
+Beat Baseline?      & —          & \textbf{YES}     & \\
+\bottomrule
+\end{tabular}
+\caption{Final results comparison. $^*$Loss values are not directly comparable — the tuned model uses label smoothing (0.1) which intentionally raises the loss value to prevent overconfidence.}
+\end{table}
+
+\subsection{Sample Translations}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{ll}
+\toprule
+\textbf{English} & \textbf{Hindi (Predicted)} \\
+\midrule
+I love you.              & \hi{मैं तुमसे प्यार करती हूँ।} \\
+What is your name?       & \hi{आपका नाम क्या है?} \\
+How are you?             & \hi{आप कैसे हो?} \\
+She is a good teacher.   & \hi{वह एक अच्छा शिक्षक है।} \\
+\bottomrule
+\end{tabular}
+\caption{Sample translations from the best model}
+\end{table}
+
+% ─────────────────────────────────────────────
+\section{Conclusion}
+
+Using Ray Tune with Optuna TPE search and the ASHA early-stopping scheduler, the baseline BLEU score of 52.47\% was exceeded (55.25\%) in just \textbf{40 epochs} — achieving the efficiency goal in 60\% fewer epochs and approximately 4$\times$ less training time (31.1 min vs.\ 128 min).
+
+\end{document}
