@@ -1,0 +1,16 @@
+# Numpy arrays (large binary files)
+*.npy
+
+# CIFAR-10 dataset
+data/
+plots/cifar-10-batches-py/
+plots/cifar-10-python.tar.gz
+*.tar.gz
+
+# Mac junk
+.DS_Store
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
