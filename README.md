@@ -39,23 +39,63 @@ docker build -t dlops-q2 .
 docker run --gpus all -v $(pwd)/weights:/app/weights -v $(pwd)/data:/app/data dlops-q2 python train_classifier.py --epochs 50
 ```
 
+---
+
 ## Results
+
+### Part (i) — ResNet18 Classifier on CIFAR-10
+
+| Metric | Value |
+|--------|-------|
+| Architecture | ResNet18 (from scratch, no pretrained weights) |
+| Dataset | CIFAR-10 |
+| Epochs | 50 |
+| Optimizer | SGD + Nesterov (lr=0.1, CosineAnnealingLR) |
+| Best Val Accuracy | **94.31%** |
+| Train Accuracy | 99.88% |
+
+---
+
+### Part (i) — Adversarial Attack Results (ε = 0.03)
 
 | Attack | Clean Acc | Adv Acc | Drop |
 |--------|-----------|---------|------|
-| No Attack | TBD | — | — |
-| FGSM (Scratch) | TBD | TBD | TBD |
-| FGSM (ART) | TBD | TBD | TBD |
-| PGD (ART) | TBD | TBD | TBD |
-| BIM (ART) | TBD | TBD | TBD |
+| No Attack | 94.31% | 94.31% | 0.00% |
+| FGSM (Scratch) | 94.31% | 32.77% | 61.54% |
+| FGSM (ART) | 94.31% | 36.07% | 58.24% |
+| PGD (ART) | 94.31% | 3.45% | **90.86%** |
+| BIM (ART) | 94.31% | 3.90% | **90.41%** |
 
-| Detector | Overall Acc | Clean Det | Adv Det |
-|----------|-------------|-----------|---------|
-| PGD Detector | TBD | TBD | TBD |
-| BIM Detector | TBD | TBD | TBD |
+### Part (i) — Epsilon Sweep (FGSM ART)
+
+| Epsilon | Clean Acc | Adv Acc | Drop |
+|---------|-----------|---------|------|
+| 0.010 | 94.31% | 47.43% | 46.88% |
+| 0.020 | 94.31% | 39.90% | 54.41% |
+| 0.030 | 94.31% | 36.07% | 58.24% |
+| 0.050 | 94.31% | 28.65% | 65.66% |
+| 0.100 | 94.31% | 14.78% | 79.53% |
+
+![FGSM Comparison](plots/fgsm_comparison.png)
+![PGD Comparison](plots/pgd_comparison.png)
+![BIM Comparison](plots/bim_comparison.png)
+![Epsilon Sweep](plots/epsilon_sweep.png)
+
+---
+
+### Part (ii) — Adversarial Detector Results (ResNet34)
+
+| Detector | Overall Acc | Clean Detection | Adv Detection | Status |
+|----------|-------------|-----------------|---------------|--------|
+| PGD Detector | **99.97%** | 100.00% | 99.95% | PASS |
+| BIM Detector | **99.97%** | 99.95% | 100.00% | PASS |
+
+![Detector Comparison](plots/detector_comparison.png)
+
+---
 
 ## WandB
-[Link to be added after training]
+https://wandb.ai/m25csa018-iit-j/dlops-q2-adversarial
 
 ## HuggingFace
-[Link to be added after training]
+[Link to be added]
