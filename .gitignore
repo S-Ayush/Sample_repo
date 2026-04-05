@@ -7,6 +7,10 @@ plots/cifar-10-batches-py/
 plots/cifar-10-python.tar.gz
 *.tar.gz
 
+# Environment variables (secrets)
+.env
+.env.*
+
 # Mac junk
 .DS_Store
 
